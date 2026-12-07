@@ -1,9 +1,11 @@
 using FluentValidation;
+using MailKit;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using testIdentity.Api.Data;
 using testIdentity.Api.Endpoints;
 using testIdentity.Api.Models;
+using testIdentity.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,6 +22,7 @@ builder.Services.AddIdentityCore<AppUser>(o =>
         o.Password.RequiredLength = 8;
         o.Lockout.MaxFailedAccessAttempts = 5;
         o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        o.SignIn.RequireConfirmedEmail = true;
     }
 ).AddRoles<IdentityRole>().AddEntityFrameworkStores<AppDbContext>().AddSignInManager().AddDefaultTokenProviders();
 
@@ -36,6 +39,7 @@ builder.Services.ConfigureApplicationCookie(o =>
 
 builder.Services.AddAuthorization();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+builder.Services.AddScoped<MyMailService>();
 var app = builder.Build();
 
 app.UseHttpsRedirection();

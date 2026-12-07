@@ -10,6 +10,7 @@ public static class MapUserEndpoints
         
         auth.MapPost("/registration", UserHandler.Registration);
         auth.MapPost("/login",UserHandler.Login);
+        auth.MapGet("/confirm-email",UserHandler.ConfirmEmail);
         auth.MapPost("/logout",UserHandler.Logout).RequireAuthorization();
         auth.MapGet("/me",UserHandler.Me).RequireAuthorization();
     }

@@ -6,4 +6,5 @@ namespace testIdentity.Api.Data;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<AppUser>(options)
 {
+    
 }

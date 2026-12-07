@@ -1,15 +1,17 @@
 using System.Security.Claims;
 using FluentValidation;
+using MailKit;
 using Microsoft.AspNetCore.Identity;
 using testIdentity.Api.Data;
 using testIdentity.Api.DTOs;
 using testIdentity.Api.Models;
+using testIdentity.Api.Services;
 
 namespace testIdentity.Api.Handlers;
 
 public class UserHandler
 {
-    public static async Task<IResult> Registration(UserRegistrationDTO dto,IValidator<UserRegistrationDTO> validator, AppDbContext db,UserManager<AppUser> userManager)
+    public static async Task<IResult> Registration(MyMailService mailService,HttpRequest request,UserRegistrationDTO dto,IValidator<UserRegistrationDTO> validator, AppDbContext db,UserManager<AppUser> userManager)
     {
         var validationResult = await validator.ValidateAsync(dto);
         if (!validationResult.IsValid)
@@ -31,6 +33,13 @@ public class UserHandler
         }
 
         await transaction.CommitAsync();
+
+        var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        var link = $"{request.Scheme}://{request.Host}/auth/confirm-email" +
+               $"?userId={user.Id}&token={Uri.EscapeDataString(token)}";
+        
+        await mailService.MessageEmail(user.UserName!,user.Email!,link);
+
         return Results.Created();
     }
 
@@ -53,12 +62,33 @@ public class UserHandler
             return Results.Problem("Забагато спроб. Спробуйте пізніше.",statusCode: 423);
         }
 
+        if(result.IsNotAllowed)
+        {
+            return Results.Problem("Підтвердіть пошту", statusCode: 403);
+        }
+        
         if (!result.Succeeded)
         {
             return Results.Unauthorized();
         }
         
         return Results.Ok();
+    }
+
+    public static async Task<IResult> ConfirmEmail(string userId,string token,UserManager<AppUser> userManager)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        if(user == null)
+        {
+            return Results.BadRequest("Користувача не знайдено!");
+        }
+        var result = await userManager.ConfirmEmailAsync(user,token);
+        if (!result.Succeeded)
+        {
+            return Results.BadRequest(result.Errors);
+        }
+
+        return Results.Ok("Пошту підтверджено");
     }
 
     public static async Task<IResult> Logout(SignInManager<AppUser> signInManager)
