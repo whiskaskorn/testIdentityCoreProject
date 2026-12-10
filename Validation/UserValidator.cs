@@ -21,3 +21,21 @@ public class ValidatorUserLogin : AbstractValidator<UserLoginDTO>
         RuleFor(x => x.Password).NotEmpty().WithMessage("Поле не може бути пустим!");
     }
 }
+
+public class ValidatorUserForgotPassword : AbstractValidator<UserForgotPasswordDTO>
+{
+    public ValidatorUserForgotPassword()
+    {
+        RuleFor(x => x.Email).NotEmpty().WithMessage("Поле не може бути пустим!").EmailAddress().WithMessage("Некоретний формат пошти!");
+    }
+}
+
+public class ValidatorUserResetPassword : AbstractValidator<UserResetPasswordDTO>
+{
+    public ValidatorUserResetPassword()
+    {
+        RuleFor(x => x.Email).NotEmpty().WithMessage("Поле не може бути пустим!").EmailAddress().WithMessage("Некоретний формат пошти!");
+        RuleFor(x => x.Token).NotEmpty().WithMessage("Поле не може бути пустим!");
+        RuleFor(x => x.NewPassword).NotEmpty().WithMessage("Поле не може бути пустим!");
+    }
+}

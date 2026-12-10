@@ -11,7 +11,7 @@ namespace testIdentity.Api.Handlers;
 
 public class UserHandler
 {
-    public static async Task<IResult> Registration(MyMailService mailService,HttpRequest request,UserRegistrationDTO dto,IValidator<UserRegistrationDTO> validator, AppDbContext db,UserManager<AppUser> userManager)
+    public static async Task<IResult> Registration(MyMailService myMailService,HttpRequest request,UserRegistrationDTO dto,IValidator<UserRegistrationDTO> validator, AppDbContext db,UserManager<AppUser> userManager)
     {
         var validationResult = await validator.ValidateAsync(dto);
         if (!validationResult.IsValid)
@@ -38,7 +38,7 @@ public class UserHandler
         var link = $"{request.Scheme}://{request.Host}/auth/confirm-email" +
                $"?userId={user.Id}&token={Uri.EscapeDataString(token)}";
         
-        await mailService.MessageEmail(user.UserName!,user.Email!,link);
+        await myMailService.MessageEmail(1,user.UserName!,user.Email!,link);
 
         return Results.Created();
     }
@@ -100,5 +100,49 @@ public class UserHandler
     public static IResult Me(ClaimsPrincipal claimsUser)
     {
         return Results.Ok(claimsUser.Identity?.Name);
+    }
+
+    public static async Task<IResult> ForgotPassword(MyMailService myMailService,HttpRequest request,IValidator<UserForgotPasswordDTO> validator,UserForgotPasswordDTO dto,UserManager<AppUser> userManager)
+    {
+        var validationResult = validator.Validate(dto);
+        if (!validationResult.IsValid)
+        {
+            return Results.ValidationProblem(validationResult.ToDictionary());
+        }
+
+        var user = await userManager.FindByEmailAsync(dto.Email!);
+        if(user == null)
+        {
+            return Results.BadRequest("Користувач не знайден.");
+        }
+        bool isConfirmedEmail = await userManager.IsEmailConfirmedAsync(user);
+        if (!isConfirmedEmail)
+        {
+            return Results.BadRequest("Пошта не підтверджена!");
+        }
+        var resetPasswordToken = await userManager.GeneratePasswordResetTokenAsync(user);
+        
+        await myMailService.MessageEmail(2,user.UserName!,user.Email!,resetPasswordToken);
+        return Results.Ok();
+    }
+
+    public static async Task<IResult> ResetPassword(IValidator<UserResetPasswordDTO> validator,UserResetPasswordDTO dto,UserManager<AppUser> userManager)
+    {
+        var validationResult = validator.Validate(dto);
+        if (!validationResult.IsValid)
+        {
+            return Results.ValidationProblem(validationResult.ToDictionary());
+        }
+        var user = await userManager.FindByEmailAsync(dto.Email!);
+        if(user == null)
+        {
+            return Results.BadRequest("Користувач не знайден.");
+        }
+        var result = await userManager.ResetPasswordAsync(user,dto.Token!, dto.NewPassword!);
+        if(!result.Succeeded)
+        {
+            return Results.BadRequest(result.Errors);
+        }
+        return Results.Ok();
     }
 }
